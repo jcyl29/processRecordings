@@ -1,6 +1,6 @@
 # Process macOS screen recordings
 
-This command line tool finds standard macOS screen recordings on your Desktop,
+This command line tool finds standard macOS screen recordings in a configured folder,
 compresses each MOV to MP4, and creates English TXT and SRT transcripts. Original
 MOV files are preserved.
 
@@ -20,14 +20,29 @@ install them as Python packages.
 Install the project and development tools into a uv managed environment:
 
 ```sh
+export UV_CACHE_DIR="$PWD/.cache/uv"
 uv sync --all-groups
 ```
 
-This creates `.venv` and installs the CLI package, pytest, Ruff, and pre-commit.
+Set `UV_CACHE_DIR` from the project root before running `uv` commands. This keeps
+the uv cache in the ignored `.cache/` directory, so you do not need to prefix
+each command. This creates `.venv` and installs the CLI package, pytest, Ruff,
+and pre-commit.
 To enable the hooks for future commits:
 
 ```sh
 uv run pre-commit install
+```
+
+## Configuration
+
+Edit `config.toml` in the project root to set the folder containing recordings
+and the default output folder. Both values accept `~` for your home directory:
+
+```toml
+[paths]
+source = "~/Desktop"
+destination = "~/Downloads/recordings"
 ```
 
 ## Usage

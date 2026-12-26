@@ -1,11 +1,26 @@
 from pathlib import Path
 
 from process_recordings.cli import (
+    load_paths,
     output_is_available,
     output_path,
     output_stem,
     parse_recording_filename,
 )
+
+
+def test_load_paths_from_toml_config(tmp_path: Path, monkeypatch) -> None:
+    config_file = tmp_path / "config.toml"
+    config_file.write_text(
+        '[paths]\nsource = "~/Screen Recordings"\ndestination = "~/Videos/processed"\n',
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+
+    source, destination = load_paths(config_file)
+
+    assert source == tmp_path / "home/Screen Recordings"
+    assert destination == tmp_path / "home/Videos/processed"
 
 
 def test_parse_standard_recording_filename() -> None:

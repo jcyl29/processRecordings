@@ -17,11 +17,24 @@ import re
 import shutil
 import subprocess
 import sys
+import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 
-DESKTOP = Path.home() / "Desktop"
-DEFAULT_DESTINATION = Path.home() / "Downloads/recordings"
+CONFIG_FILE = Path(__file__).resolve().parents[2] / "config.toml"
+
+
+def load_paths(config_file_path: Path = CONFIG_FILE) -> tuple[Path, Path]:
+    with config_file_path.open("rb") as config_file:
+        config = tomllib.load(config_file)
+    paths = config["paths"]
+    return (
+        Path(paths["source"]).expanduser(),
+        Path(paths["destination"]).expanduser(),
+    )
+
+
+SOURCE_LOCATION, DEFAULT_DESTINATION = load_paths()
 
 # Accepts the standard macOS name, with optional _TRIMMED before .mov.
 # \s also accepts the narrow no-break space sometimes found in copied names.
@@ -79,10 +92,10 @@ def require_commands() -> None:
 
 def discover_recordings() -> list[tuple[Path, str]]:
     matches: list[tuple[Path, str]] = []
-    if not DESKTOP.is_dir():
-        raise RuntimeError(f"Desktop folder not found: {DESKTOP}")
+    if not SOURCE_LOCATION.is_dir():
+        raise RuntimeError(f"Source folder not found: {SOURCE_LOCATION}")
 
-    for path in sorted(DESKTOP.iterdir(), key=lambda p: p.name.lower()):
+    for path in sorted(SOURCE_LOCATION.iterdir(), key=lambda p: p.name.lower()):
         if not path.is_file():
             continue
         date = parse_recording_filename(path.name)
@@ -161,7 +174,7 @@ def collect_jobs(found: list[tuple[Path, str]]) -> list[Job]:
     jobs: list[Job] = []
     reserved: set[str] = set()
 
-    print(f"\nFound {len(found)} screen recording(s) on {DESKTOP}.\n")
+    print(f"\nFound {len(found)} screen recording(s) on {SOURCE_LOCATION}.\n")
     for index, (source, date) in enumerate(found, start=1):
         print("=" * 72)
         print(f"[{index}/{len(found)}] {source.name}")
@@ -298,7 +311,7 @@ def main() -> int:
         require_commands()
         found = discover_recordings()
         if not found:
-            print(f"No matching screen recordings found in {DESKTOP}.")
+            print(f"No matching screen recordings found in {SOURCE_LOCATION}.")
             return 0
 
         jobs = collect_jobs(found)
