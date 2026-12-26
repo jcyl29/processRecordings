@@ -3,7 +3,7 @@ name = "process-recordings"
 version = "0.1.0"
 description = "Compress and transcribe macOS screen recordings"
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.15"
 dependencies = []
 
 [dependency-groups]
@@ -14,7 +14,7 @@ process-recordings = "process_recordings:main"
 
 [tool.ruff]
 line-length = 88
-target-version = "py310"
+target-version = "py315"
 src = ["src"]
 
 [tool.ruff.lint]
