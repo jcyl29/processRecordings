@@ -6,7 +6,7 @@ MOV files are preserved.
 
 ## System requirements
 
-- macOS and Python 3.10 or newer
+- macOS and Python 3.15 or newer
 - [`uv`](https://docs.astral.sh/uv/)
 - FFmpeg available as `ffmpeg` on `PATH` (for example, `brew install ffmpeg`)
 - OpenAI Whisper CLI available as `whisper` on `PATH`, with the `turbo` model
