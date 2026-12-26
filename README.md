@@ -62,6 +62,21 @@ The full quality option uses the source dimensions. Compression uses FFmpeg
 `libx265` at CRF 28 with AAC audio. Whisper runs with English and the `turbo`
 model, retaining TXT and SRT transcripts. The original MOV is never deleted.
 
+### Bash alias
+
+To run the command from any directory, add an alias to `~/.bash_profile`:
+
+```bash
+alias process-recordings='uv --project "$HOME/dev_workspace/processRecordings" run process-recordings'
+```
+
+Change the project path if you cloned the repository somewhere else. Reload
+your profile to make the alias available in the current terminal:
+
+```bash
+source ~/.bash_profile
+```
+
 ## Development
 
 ```sh

@@ -105,19 +105,19 @@ def discover_recordings() -> list[tuple[Path, str]]:
     return matches
 
 
-def ask_quality() -> str:
+def ask_quality() -> str | None:
     while True:
         print("Quality:")
         print("  1. Low  (640x360)")
         print("  2. High (1280x720)")
         print("  3. Full (original dimensions)")
-        choice = input("Selection [1-3]: ").strip()
+        choice = input("Selection [1-3, default 1]: ").strip() or "1"
         if choice in QUALITY_OPTIONS:
             return QUALITY_OPTIONS[choice][0]
         print("Please enter 1, 2, or 3.")
 
 
-def ask_destination() -> Path:
+def ask_destination() -> Path | None:
     while True:
         raw = input(f"Destination [{DEFAULT_DESTINATION}]: ").strip()
         destination = Path(raw).expanduser() if raw else DEFAULT_DESTINATION

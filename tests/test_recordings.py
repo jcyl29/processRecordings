@@ -1,12 +1,18 @@
 from pathlib import Path
 
 from process_recordings.cli import (
+    ask_quality,
     load_paths,
     output_is_available,
     output_path,
     output_stem,
     parse_recording_filename,
 )
+
+
+def test_quality_defaults_to_low_when_entered(monkeypatch) -> None:
+    monkeypatch.setattr("builtins.input", lambda _: "")
+    assert ask_quality() == "low"
 
 
 def test_load_paths_from_toml_config(tmp_path: Path, monkeypatch) -> None:
