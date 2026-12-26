@@ -1,8 +1,15 @@
+import logging
 from pathlib import Path
+from types import SimpleNamespace
 
+import pytest
+
+import process_recordings.cli as cli
 from process_recordings.cli import (
     ask_quality,
     load_paths,
+    load_settings,
+    move_originals_to_trash,
     output_is_available,
     output_path,
     output_stem,
@@ -27,6 +34,65 @@ def test_load_paths_from_toml_config(tmp_path: Path, monkeypatch) -> None:
 
     assert source == tmp_path / "home/Screen Recordings"
     assert destination == tmp_path / "home/Videos/processed"
+
+
+def test_trash_originals_defaults_to_true(tmp_path: Path) -> None:
+    config_file = tmp_path / "config.toml"
+    config_file.write_text(
+        '[paths]\nsource = "~/Desktop"\ndestination = "~/Videos"\n',
+        encoding="utf-8",
+    )
+
+    _, _, trash_originals = load_settings(config_file)
+
+    assert trash_originals is True
+
+
+def test_trash_originals_setting_can_be_disabled(tmp_path: Path) -> None:
+    config_file = tmp_path / "config.toml"
+    config_file.write_text(
+        '[paths]\nsource = "~/Desktop"\ndestination = "~/Videos"\n'
+        "\n[processing]\ntrash_originals_on_success = false\n",
+        encoding="utf-8",
+    )
+
+    _, _, trash_originals = load_settings(config_file)
+
+    assert trash_originals is False
+
+
+def test_failed_job_aborts_trashing_all_originals(monkeypatch, caplog) -> None:
+    monkeypatch.setattr(cli, "TRASH_ORIGINALS_ON_SUCCESS", True)
+
+    def unexpected_trash(_jobs):
+        pytest.fail("originals should not be moved when any job failed")
+
+    monkeypatch.setattr(cli, "move_originals_to_trash", unexpected_trash)
+
+    assert cli.finalize_originals([], failed=1) is False
+    assert "TRASH ABORTED" in caplog.text
+
+
+def test_move_originals_calls_trash_once_for_the_batch(
+    tmp_path: Path, monkeypatch, caplog
+) -> None:
+    caplog.set_level(logging.INFO)
+    source = tmp_path / "Screen Recording 2026-12-25 at 5.58.53 PM.mov"
+    source.touch()
+    job = cli.Job(source, "2026-12-25", "", "low", tmp_path)
+    calls: list[list[str]] = []
+
+    def fake_run(command: list[str], check: bool) -> SimpleNamespace:
+        assert check is False
+        calls.append(command)
+        return SimpleNamespace(returncode=0)
+
+    monkeypatch.setattr(cli.subprocess, "run", fake_run)
+
+    assert move_originals_to_trash([job]) is True
+    assert calls == [["trash", str(source)]]
+    assert "TRASH ATTEMPT" in caplog.text
+    assert "TRASH COMPLETE" in caplog.text
 
 
 def test_parse_standard_recording_filename() -> None:

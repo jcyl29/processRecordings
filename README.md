@@ -2,7 +2,7 @@
 
 This command line tool finds standard macOS screen recordings in a configured folder,
 compresses each MOV to MP4, and creates English TXT and SRT transcripts. Original
-MOV files are preserved.
+MOV files go to Trash by default only after every recording in a batch succeeds.
 
 ## System requirements
 
@@ -11,9 +11,17 @@ MOV files are preserved.
 - FFmpeg available as `ffmpeg` on `PATH` (for example, `brew install ffmpeg`)
 - OpenAI Whisper CLI available as `whisper` on `PATH`, with the `turbo` model
   available to Whisper
+- the `trash` CLI on `PATH` when `processing.trash_originals_on_success` is enabled
 
 FFmpeg and Whisper are external system dependencies. This project does not
 install them as Python packages.
+
+The `trash` command must be available on `PATH`. macOS provides `/usr/bin/trash`
+on supported versions. If it is missing, Homebrew provides a `trash` command:
+
+```sh
+brew install trash
+```
 
 ## Setup
 
@@ -43,7 +51,17 @@ and the default output folder. Both values accept `~` for your home directory:
 [paths]
 source = "~/Desktop"
 destination = "~/Downloads/recordings"
+
+[processing]
+trash_originals_on_success = true
 ```
+
+With the default `true` setting, original MOV files are moved to macOS Trash
+only after every recording in the batch has compressed and transcribed
+successfully. If any recording fails or you press Ctrl+C before the batch
+finishes, the script skips cleanup and retains all originals. Set the option to
+`false` to keep originals after successful runs too. Moving files to Trash is
+recoverable; emptying Trash permanently deletes them.
 
 ## Usage
 
@@ -60,7 +78,8 @@ detected before processing, and FFmpeg is also instructed not to overwrite.
 
 The full quality option uses the source dimensions. Compression uses FFmpeg
 `libx265` at CRF 28 with AAC audio. Whisper runs with English and the `turbo`
-model, retaining TXT and SRT transcripts. The original MOV is never deleted.
+model, retaining TXT and SRT transcripts. Originals remain in place until all
+recordings succeed, then move to Trash by default.
 
 ### Bash alias
 

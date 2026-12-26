@@ -3,11 +3,13 @@
 Process macOS Screen Recording files from ~/Desktop.
 
 Requirements:
-  - Python 3
+  - Python 3.15+
   - ffmpeg (for compression)
   - whisper (OpenAI Whisper CLI)
+  - trash (when original cleanup is enabled)
 
-The script does not source ~/.bash_profile and never deletes the original MOV.
+Original MOVs are moved to Trash only after every recording in the batch is
+processed successfully.
 """
 
 from __future__ import annotations
@@ -24,17 +26,29 @@ from pathlib import Path
 CONFIG_FILE = Path(__file__).resolve().parents[2] / "config.toml"
 
 
-def load_paths(config_file_path: Path = CONFIG_FILE) -> tuple[Path, Path]:
+def load_settings(config_file_path: Path = CONFIG_FILE) -> tuple[Path, Path, bool]:
     with config_file_path.open("rb") as config_file:
         config = tomllib.load(config_file)
     paths = config["paths"]
+    processing = config.get("processing", {})
+    if not isinstance(processing, dict):
+        raise ValueError("processing must be a TOML table")
+    trash_originals = processing.get("trash_originals_on_success", True)
+    if not isinstance(trash_originals, bool):
+        raise ValueError("processing.trash_originals_on_success must be a boolean")
     return (
         Path(paths["source"]).expanduser(),
         Path(paths["destination"]).expanduser(),
+        trash_originals,
     )
 
 
-SOURCE_LOCATION, DEFAULT_DESTINATION = load_paths()
+def load_paths(config_file_path: Path = CONFIG_FILE) -> tuple[Path, Path]:
+    source, destination, _ = load_settings(config_file_path)
+    return source, destination
+
+
+SOURCE_LOCATION, DEFAULT_DESTINATION, TRASH_ORIGINALS_ON_SUCCESS = load_settings()
 
 # Accepts the standard macOS name, with optional _TRIMMED before .mov.
 # \s also accepts the narrow no-break space sometimes found in copied names.
@@ -81,12 +95,15 @@ def configure_logging() -> None:
 
 
 def require_commands() -> None:
-    missing = [cmd for cmd in ("ffmpeg", "whisper") if shutil.which(cmd) is None]
+    required = ["ffmpeg", "whisper"]
+    if TRASH_ORIGINALS_ON_SUCCESS:
+        required.append("trash")
+    missing = [cmd for cmd in required if shutil.which(cmd) is None]
     if missing:
         raise RuntimeError(
             "Missing required command(s): "
             + ", ".join(missing)
-            + ". Install ffmpeg with Homebrew and ensure the Whisper CLI is on PATH."
+            + ". Install the required tools and ensure they are on PATH."
         )
 
 
@@ -297,7 +314,7 @@ def process_job(job: Job) -> bool:
         logging.info("STEP 2/2: Transcribing")
         transcribe(job)
         logging.info("SUCCESS: %s", job.output_video)
-        logging.info("Original MOV preserved: %s", job.source)
+        logging.info("Original MOV retained pending batch completion: %s", job.source)
         return True
     except Exception as exc:
         logging.exception("FAILED: %s — %s", job.source.name, exc)
@@ -305,8 +322,55 @@ def process_job(job: Job) -> bool:
         return False
 
 
+def move_originals_to_trash(jobs: list[Job]) -> bool:
+    sources = [job.source for job in jobs]
+    missing = [source for source in sources if not source.is_file()]
+    if missing:
+        logging.error(
+            "TRASH ABORTED: original MOV file(s) missing: %s",
+            ", ".join(str(source) for source in missing),
+        )
+        return False
+
+    logging.info("TRASH ATTEMPT: moving %d original MOV file(s) to Trash", len(sources))
+    try:
+        result = subprocess.run(
+            ["trash", *(str(source) for source in sources)], check=False
+        )
+    except OSError as exc:
+        logging.exception("TRASH ABORTED: could not run trash: %s", exc)
+        return False
+
+    if result.returncode != 0:
+        logging.error(
+            "TRASH ABORTED: trash exited with code %d; check the source folder "
+            "and Trash for any files moved before failure.",
+            result.returncode,
+        )
+        return False
+
+    logging.info(
+        "TRASH COMPLETE: moved all %d original MOV file(s) to Trash", len(sources)
+    )
+    return True
+
+
+def finalize_originals(jobs: list[Job], failed: int) -> bool:
+    if not TRASH_ORIGINALS_ON_SUCCESS:
+        logging.info("TRASH SKIPPED: disabled by config; original MOV files retained")
+        return True
+    if failed:
+        logging.warning(
+            "TRASH ABORTED: %d recording(s) failed; all original MOV files retained",
+            failed,
+        )
+        return False
+    return move_originals_to_trash(jobs)
+
+
 def main() -> int:
     configure_logging()
+    cleanup_started = False
     try:
         require_commands()
         found = discover_recordings()
@@ -339,11 +403,28 @@ def main() -> int:
         print("Processing complete.")
         print(f"Successful: {succeeded}")
         print(f"Failed:     {failed}")
-        print("Original MOV files were not deleted.")
-        return 1 if failed else 0
+        cleanup_started = TRASH_ORIGINALS_ON_SUCCESS and failed == 0
+        cleanup_succeeded = finalize_originals(jobs, failed)
+        return 1 if failed or not cleanup_succeeded else 0
 
     except KeyboardInterrupt:
-        print("\nInterrupted. Any original MOV files remain untouched.")
+        if TRASH_ORIGINALS_ON_SUCCESS and not cleanup_started:
+            logging.warning(
+                "TRASH ABORTED: interrupted before the full batch succeeded; "
+                "no original MOV files were submitted to Trash"
+            )
+        elif cleanup_started:
+            logging.error(
+                "TRASH ABORTED: interrupted during cleanup. Check the source "
+                "folder and Trash for any files moved before interruption."
+            )
+        if cleanup_started:
+            print(
+                "\nInterrupted during cleanup. Check the source folder and Trash "
+                "for any files moved before interruption."
+            )
+        else:
+            print("\nInterrupted. Original MOV files remain untouched.")
         return 130
     except Exception as exc:
         logging.error("%s", exc)
