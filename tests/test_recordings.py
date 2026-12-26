@@ -24,6 +24,13 @@ def test_parse_trimmed_recording_filename_case_insensitively() -> None:
     )
 
 
+def test_parse_single_digit_hour_and_narrow_no_break_space() -> None:
+    assert (
+        parse_recording_filename("Screen Recording 2026-12-25 at 5.58.53\u202fPM.mov")
+        == "2026-12-25"
+    )
+
+
 def test_reject_non_recording_filename() -> None:
     assert parse_recording_filename("holiday.mov") is None
 

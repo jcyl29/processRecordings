@@ -28,7 +28,7 @@ DEFAULT_DESTINATION = Path.home() / "Downloads/recordings"
 RECORDING_RE = re.compile(
     r"^Screen Recording "
     r"(?P<date>\d{4}-\d{2}-\d{2}) at "
-    r"(?P<time>\d{2}\.\d{2}\.\d{2})\s+"
+    r"(?P<time>\d{1,2}\.\d{2}\.\d{2})\s+"
     r"(?P<ampm>AM|PM)"
     r"(?P<trimmed>_TRIMMED)?\.mov$",
     re.IGNORECASE,
